@@ -82,15 +82,16 @@ def extract_landmarks_from_image(image: np.ndarray) -> np.ndarray:
     return np.array(landmarks, dtype=np.float32)
 
 
-def predict_gesture_from_image(image_base64: str) -> Tuple[str, float]:
+def predict_gesture_from_image(image_base64: str, min_confidence: float = 0.6) -> Tuple[str, float]:
     """
-    Predict gesture from base64-encoded image.
+    Predict gesture from base64-encoded image using accumulated sequence.
     
     Args:
         image_base64: Base64-encoded image string
+        min_confidence: Minimum confidence threshold (default: 0.6)
     
     Returns:
-        Tuple of (label, confidence)
+        Tuple of (label, confidence). Returns ("", 0.0) if confidence too low.
     
     Raises:
         ValueError: If image cannot be decoded or processed
@@ -105,15 +106,30 @@ def predict_gesture_from_image(image_base64: str) -> Tuple[str, float]:
         landmarks = extract_landmarks_from_image(image)
         logger.debug(f"Extracted landmarks with shape: {landmarks.shape}")
         
-        # Get model and predict
-        model = get_model()
-        label, confidence = model.predict_from_landmarks(landmarks)
+        # Check if hands are detected (at least some non-zero landmarks)
+        if np.all(landmarks == 0):
+            logger.debug("No hands detected in image")
+            return "", 0.0
         
-        logger.info(f"Prediction: {label} (confidence: {confidence:.4f})")
-        
-        return label, confidence
+        # Get model and add frame to buffer, then predict from sequence
+        try:
+            model = get_model()
+            model.add_frame(landmarks)
+            label, confidence = model.predict_from_sequence(min_confidence=min_confidence)
+            
+            if label:
+                logger.info(f"Prediction: {label} (confidence: {confidence:.4f})")
+            else:
+                logger.debug(f"Low confidence or insufficient frames. Confidence: {confidence:.4f}")
+            
+            return label, confidence
+        except Exception as e:
+            logger.error(f"Error in prediction: {str(e)}", exc_info=True)
+            # Return empty result instead of raising to avoid 500 error
+            return "", 0.0
     
     except Exception as e:
         logger.error(f"Error in prediction: {str(e)}", exc_info=True)
-        raise
+        # Return empty result instead of raising to avoid 500 error
+        return "", 0.0
 

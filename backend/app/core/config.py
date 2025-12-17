@@ -11,8 +11,12 @@ class Settings(BaseSettings):
     MODEL_PATH: str = "../ml/models/sign_language_model.h5"
     LABEL_ENCODER_PATH: str = "../ml/models/label_encoder.npy"
     
-    # CORS settings
-    FRONTEND_ORIGINS: List[str] = ["http://localhost:5173", "http://localhost:3000"]
+    # CORS settings (include common dev ports so frontend can call the API)
+    FRONTEND_ORIGINS: List[str] = [
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://localhost:3000",
+    ]
     
     # API settings
     API_V1_PREFIX: str = "/api/v1"

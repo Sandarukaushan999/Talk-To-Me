@@ -3,9 +3,10 @@ import { useCameraStream } from './useCameraStream';
 
 interface CameraViewProps {
   videoRef?: React.RefObject<HTMLVideoElement>;
+  mirrored?: boolean; // Whether to mirror the video (flip horizontally)
 }
 
-export function CameraView({ videoRef: externalVideoRef }: CameraViewProps = {}) {
+export function CameraView({ videoRef: externalVideoRef, mirrored = true }: CameraViewProps = {}) {
   const internalCamera = useCameraStream();
   const videoRef = externalVideoRef || internalCamera.videoRef;
   const isActive = externalVideoRef ? true : internalCamera.isActive;
@@ -33,6 +34,9 @@ export function CameraView({ videoRef: externalVideoRef }: CameraViewProps = {})
         playsInline
         muted
         className="w-full h-full object-cover"
+        style={{
+          transform: mirrored ? 'scaleX(-1)' : 'none',
+        }}
       />
       {isActive && (
         <div className="absolute top-2 left-2 bg-green-500 text-white px-2 py-1 rounded text-xs font-semibold">

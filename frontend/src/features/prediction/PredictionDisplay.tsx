@@ -1,15 +1,11 @@
-import { usePrediction } from './usePrediction';
-
 interface PredictionDisplayProps {
-  imageBase64: string | null;
-  enabled?: boolean;
+  label: string;
+  confidence: number;
+  isLoading: boolean;
+  error: string | null;
 }
 
-export function PredictionDisplay({ imageBase64, enabled = true }: PredictionDisplayProps) {
-  const { label, confidence, isLoading, error } = usePrediction({
-    imageBase64,
-    enabled,
-  });
+export function PredictionDisplay({ label, confidence, isLoading, error }: PredictionDisplayProps) {
 
   if (error) {
     return (

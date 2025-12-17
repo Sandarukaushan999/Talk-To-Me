@@ -3,13 +3,14 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 interface UseFrameCaptureOptions {
   interval?: number; // milliseconds between captures
   enabled?: boolean;
+  mirrored?: boolean; // Whether to flip the captured frame horizontally
 }
 
 export function useFrameCapture(
   videoRef: React.RefObject<HTMLVideoElement>,
   options: UseFrameCaptureOptions = {}
 ) {
-  const { interval = 1000, enabled = true } = options;
+  const { interval = 1000, enabled = true, mirrored = false } = options;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [latestFrame, setLatestFrame] = useState<string | null>(null);
   const intervalRef = useRef<number | null>(null);
@@ -29,7 +30,16 @@ export function useFrameCapture(
     // Draw current video frame to canvas
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      // If mirrored, flip the image horizontally before drawing
+      if (mirrored) {
+        ctx.save();
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        ctx.restore();
+      } else {
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      }
 
       // Convert to base64
       const base64 = canvas.toDataURL('image/jpeg', 0.8);
@@ -61,7 +71,7 @@ export function useFrameCapture(
         canvasRef.current.parentNode.removeChild(canvasRef.current);
       }
     };
-  }, [enabled, interval, captureFrame]);
+  }, [enabled, interval, mirrored, captureFrame]);
 
   return {
     latestFrame,
