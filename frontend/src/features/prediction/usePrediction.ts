@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { predictGesture } from '../../api/predictionApi';
-import type { PredictionResponse } from '../../api/predictionApi';
+import type { PredictionResponse, HandLandmarks } from '../../api/predictionApi';
 
 interface UsePredictionOptions {
   imageBase64: string | null;
@@ -14,15 +14,16 @@ export function usePrediction(options: UsePredictionOptions) {
   const { 
     imageBase64, 
     enabled = true, 
-    debounceMs = 500,
-    smoothingWindow = 5,
-    minConfidence = 0.6
+    debounceMs = 300,  // Faster predictions
+    smoothingWindow = 3,  // Smaller window for quicker response
+    minConfidence = 0.4  // Lower threshold to catch more gestures
   } = options;
   
   const [label, setLabel] = useState<string>('');
   const [confidence, setConfidence] = useState<number>(0);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [landmarks, setLandmarks] = useState<HandLandmarks | null>(null);
   const debounceTimerRef = useRef<number | null>(null);
   
   // Prediction history for smoothing/majority voting
@@ -32,6 +33,7 @@ export function usePrediction(options: UsePredictionOptions) {
   const resetPrediction = useCallback(() => {
     setLabel('');
     setConfidence(0);
+    setLandmarks(null);
     predictionHistoryRef.current = [];
   }, []);
 
@@ -55,6 +57,8 @@ export function usePrediction(options: UsePredictionOptions) {
         
         // Only process if we got a valid prediction
         if (result.label && result.confidence >= minConfidence) {
+          // Update landmarks for visualization
+          setLandmarks(result.landmarks ?? null);
           // Add to prediction history
           predictionHistoryRef.current.push({
             label: result.label,
@@ -101,19 +105,19 @@ export function usePrediction(options: UsePredictionOptions) {
           }
           // Otherwise, keep previous prediction (don't update on uncertain predictions)
         } else {
-          // Low confidence - clear if we have enough history suggesting no gesture
-          if (predictionHistoryRef.current.length >= smoothingWindow) {
-            const lowConfidenceCount = predictionHistoryRef.current.filter(
-              p => !p.label || p.confidence < minConfidence
-            ).length;
-            
-            // If most recent predictions are low confidence, clear the label
-            if (lowConfidenceCount >= Math.ceil(smoothingWindow * 0.7)) {
-              setLabel('');
-              setConfidence(0);
-              predictionHistoryRef.current = [];
-            }
-          }
+          // Low-confidence / empty prediction:
+          //
+          // Previously we aggressively cleared the current label when a short run
+          // of low-confidence frames appeared. In practice this meant that the
+          // UI text often disappeared almost immediately after a gesture was
+          // recognised, while text-to-speech was still playing – very confusing
+          // for users.
+          //
+          // Instead we now keep showing the last confident label until either:
+          //  - a new confident prediction replaces it, or
+          //  - the caller explicitly resets via resetPrediction().
+          //
+          // So for low-confidence frames we simply don't update the label here.
         }
       } catch (err) {
         const errorMessage =
@@ -138,6 +142,7 @@ export function usePrediction(options: UsePredictionOptions) {
     isLoading,
     error,
     resetPrediction,
+    landmarks,
   };
 }
 

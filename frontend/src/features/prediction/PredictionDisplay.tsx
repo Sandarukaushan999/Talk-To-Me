@@ -34,7 +34,22 @@ export function PredictionDisplay({ label, confidence, isLoading, error }: Predi
           </>
         ) : (
           <div className="text-gray-400 text-center py-4">
-            No prediction yet. Perform a gesture in front of the camera.
+            {error ? (
+              <div>
+                <p className="text-red-500 font-semibold mb-2">Prediction Error</p>
+                <p className="text-sm">{error}</p>
+                <p className="text-xs mt-2 text-gray-500">
+                  Make sure the backend is running and a model is trained.
+                </p>
+              </div>
+            ) : (
+              <div>
+                <p>No prediction yet. Perform a gesture in front of the camera.</p>
+                <p className="text-xs mt-2 text-gray-500">
+                  Note: A trained model is required for gesture recognition.
+                </p>
+              </div>
+            )}
           </div>
         )}
       </div>

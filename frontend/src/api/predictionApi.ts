@@ -1,15 +1,29 @@
 import { apiClient } from './client';
 
+export type LandmarkPoint = {
+  x: number;
+  y: number;
+  z: number;
+};
+
+export type HandLandmarks = {
+  left?: LandmarkPoint[];
+  right?: LandmarkPoint[];
+};
+
 export type PredictionResponse = {
   label: string;
   confidence: number;
+  landmarks?: HandLandmarks | null;
 };
 
 export type PredictionRequest = {
   image_base64: string;
 };
 
-export async function predictGesture(imageBase64: string): Promise<PredictionResponse> {
+export async function predictGesture(
+  imageBase64: string
+): Promise<PredictionResponse> {
   const response = await apiClient.post<PredictionResponse>(
     '/api/v1/predict',
     {

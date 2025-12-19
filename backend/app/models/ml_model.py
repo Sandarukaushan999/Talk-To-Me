@@ -1,6 +1,11 @@
 """ML model loader and prediction wrapper."""
 import numpy as np
-import tensorflow as tf
+try:
+    import tensorflow as tf
+    TENSORFLOW_AVAILABLE = True
+except ImportError:
+    TENSORFLOW_AVAILABLE = False
+    tf = None
 from pathlib import Path
 from typing import Tuple, Optional, List
 import logging
@@ -34,28 +39,46 @@ class SignLanguageModel:
     def _load_model(self):
         """Load the trained model."""
         if not self.model_path.exists():
-            raise FileNotFoundError(
+            logger.warning(
                 f"Model file not found at {self.model_path}. "
                 "Please train the model first (see ml/README.md)."
+                "The API will continue but predictions will fail."
             )
+            # Don't raise error - let the API start but predictions will fail gracefully
+            return
+        
+        if not TENSORFLOW_AVAILABLE:
+            logger.warning("TensorFlow is not available. Model cannot be loaded.")
+            self.model = None
+            return
         
         logger.info(f"Loading model from {self.model_path}")
-        self.model = tf.keras.models.load_model(self.model_path)
-        logger.info("Model loaded successfully")
+        try:
+            self.model = tf.keras.models.load_model(self.model_path)
+            logger.info("Model loaded successfully")
+        except Exception as e:
+            logger.error(f"Failed to load model: {e}")
+            self.model = None
     
     def _load_label_encoder(self):
         """Load the label encoder."""
         if not self.label_encoder_path.exists():
-            raise FileNotFoundError(
+            logger.warning(
                 f"Label encoder file not found at {self.label_encoder_path}. "
                 "Please train the model first (see ml/README.md)."
             )
+            # Don't raise error - let the API start but predictions will fail gracefully
+            return
         
         logger.info(f"Loading label encoder from {self.label_encoder_path}")
-        self.label_encoder_classes = np.load(
-            self.label_encoder_path, allow_pickle=True
-        )
-        logger.info(f"Label encoder loaded. Classes: {self.label_encoder_classes}")
+        try:
+            self.label_encoder_classes = np.load(
+                self.label_encoder_path, allow_pickle=True
+            )
+            logger.info(f"Label encoder loaded. Classes: {self.label_encoder_classes}")
+        except Exception as e:
+            logger.error(f"Failed to load label encoder: {e}")
+            self.label_encoder_classes = None
     
     def add_frame(self, landmarks: np.ndarray):
         """
@@ -79,7 +102,8 @@ class SignLanguageModel:
             Tuple of (label, confidence) or ("", 0.0) if confidence too low
         """
         if self.model is None or self.label_encoder_classes is None:
-            raise RuntimeError("Model not loaded")
+            logger.warning("Model not loaded - cannot make predictions")
+            return "", 0.0
         
         # Require only a small number of frames so the system starts predicting sooner.
         if len(self.frame_buffer) < 3:
@@ -105,10 +129,17 @@ class SignLanguageModel:
                 # Use most recent frames
                 sequence = sequence[-self.sequence_length:]
             
-            # Check for all-zero frames (no hands detected)
-            if np.all(sequence == 0):
-                logger.debug("All frames are zero (no hands detected)")
-                return "", 0.0
+            # NOTE:
+            # In some deployment environments (especially on Windows) MediaPipe may be
+            # unavailable due to dependency conflicts. In that case both the training
+            # pipeline and the runtime can end up using zero-valued landmark vectors.
+            # Previously, we treated an all‑zero sequence as "no hands detected" and
+            # bailed out early, which completely disabled predictions in those
+            # environments even when a model had been trained on the same type of data.
+            #
+            # We now always pass the sequence through the model and rely on the
+            # confidence threshold to decide whether to emit a label. This keeps
+            # training and inference behaviour consistent.
             
             # Add batch dimension without extra normalization to match training distribution
             sequence_batch = np.expand_dims(sequence, axis=0)

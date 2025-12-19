@@ -1,6 +1,6 @@
 """Prediction API routes."""
 from fastapi import APIRouter, HTTPException
-from app.models.dto import PredictionRequest, PredictionResponse
+from app.models.dto import PredictionRequest, PredictionResponse, HandLandmarks
 from app.services.prediction_service import predict_gesture_from_image
 from app.models.ml_model import get_model
 import logging
@@ -25,16 +25,18 @@ async def predict_gesture(request: PredictionRequest):
         HTTPException: If prediction fails
     """
     try:
-        # Use a slightly lower confidence threshold so valid gestures surface more reliably
-        label, confidence = predict_gesture_from_image(
+        # Use a lower confidence threshold so valid gestures surface more reliably
+        # Lower threshold helps with detection when model confidence is borderline
+        label, confidence, landmarks = predict_gesture_from_image(
             request.image_base64, 
-            min_confidence=0.5
+            min_confidence=0.3  # Lowered from 0.5 to catch more gestures
         )
         
         # Always return a valid response, even if label is empty
         return PredictionResponse(
             label=label or "",
-            confidence=confidence or 0.0
+            confidence=confidence or 0.0,
+            landmarks=landmarks if landmarks is not None else None,
         )
     
     except ValueError as e:

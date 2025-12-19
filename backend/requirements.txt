@@ -3,7 +3,9 @@ uvicorn[standard]>=0.24.0
 pydantic>=2.5.0
 pydantic-settings>=2.1.0
 tensorflow>=2.13.0
-mediapipe>=0.10.0
+# MediaPipe 0.10.x for Python 3.11 (may have protobuf conflicts with TensorFlow)
+# Code handles MediaPipe failures gracefully
+mediapipe>=0.10.5
 opencv-python>=4.8.0
 numpy>=1.24.0
 python-multipart>=0.0.6

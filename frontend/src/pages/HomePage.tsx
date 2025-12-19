@@ -16,12 +16,14 @@ export function HomePage() {
     enabled: true,
     mirrored: mirrorEnabled // Flip captured frames if mirror is enabled
   });
-  const { label, confidence, isLoading, error, resetPrediction } = usePrediction({ 
+  const { label, confidence, isLoading, error, resetPrediction, landmarks } = usePrediction({ 
     imageBase64: latestFrame, 
     enabled: true,
-    debounceMs: 300, // Quicker predictions for more responsive feedback
-    smoothingWindow: 5, // Slightly smaller window so gestures can change quicker
-    minConfidence: 0.55 // Slightly lower threshold so non-'No' classes can surface
+    debounceMs: 200, // Faster predictions for more responsive feedback
+    smoothingWindow: 3, // Smaller window for quicker gesture detection
+    // Require a higher confidence before we treat a prediction as "real" in the UI.
+    // This helps avoid random noise when no clear gesture is present.
+    minConfidence: 0.6,
   });
 
   // Clear the backend prediction buffer when the page mounts so old frames don't dominate.
@@ -32,7 +34,11 @@ export function HomePage() {
   // Text-to-speech hook
   const { isSpeaking } = useTextToSpeech({
     text: label,
-    enabled: ttsEnabled && label !== '',
+    // Only speak when:
+    //  - TTS is enabled
+    //  - We actually have a label
+    //  - The model is reasonably confident about this prediction
+    enabled: ttsEnabled && label !== '' && confidence >= 0.7,
     debounceMs: 1000,
   });
 
@@ -72,7 +78,11 @@ export function HomePage() {
               </label>
             </div>
             <div className="aspect-video">
-              <CameraView videoRef={videoRef} mirrored={mirrorEnabled} />
+              <CameraView
+                videoRef={videoRef}
+                mirrored={mirrorEnabled}
+                landmarks={landmarks}
+              />
             </div>
           </div>
 
